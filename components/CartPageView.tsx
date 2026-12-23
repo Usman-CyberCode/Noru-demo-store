@@ -2,10 +2,20 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { useCart } from "@/context/CartContext";
+import type { CheckoutRecord } from "@/types/checkout";
 import { FREE_SHIPPING_THRESHOLD, formatCurrency } from "@/lib/format";
 import {
+  clearPersistedCheckout,
+  loadPersistedCheckout,
+  savePersistedCheckout,
+} from "@/lib/storage";
+import { computeItemCount, computeShippingAmount } from "@/lib/checkout";
+import { emitCheckoutEvent } from "@/lib/cart-events";
+import { EventHistoryPanel } from "@/components/EventHistoryPanel";
+import {
+  AlertCircleIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   BagIcon,
@@ -29,6 +39,61 @@ export function CartPageView() {
     clearCart,
   } = useCart();
   const [copiedField, setCopiedField] = useState<"cart" | "session" | null>(null);
+  const [activeCheckout, setActiveCheckout] = useState<CheckoutRecord | null>(null);
+
+  useEffect(() => {
+    if (!isHydrated || !cartId) return;
+    const existing = loadPersistedCheckout();
+    startTransition(() => {
+      if (
+        existing &&
+        existing.cartId === cartId &&
+        (existing.status === "in_progress" || existing.status === "abandoned")
+      ) {
+        setActiveCheckout(existing);
+      } else {
+        setActiveCheckout(null);
+      }
+    });
+  }, [isHydrated, cartId, items.length]);
+
+  const handleMarkCheckoutAbandoned = () => {
+    if (!activeCheckout || activeCheckout.status !== "in_progress") return;
+    const now = new Date().toISOString();
+    const shippingAmount = computeShippingAmount(subtotal);
+    const total = Math.round((subtotal + shippingAmount) * 100) / 100;
+    const abandoned: CheckoutRecord = {
+      ...activeCheckout,
+      items,
+      subtotal,
+      shippingAmount,
+      total,
+      status: "abandoned",
+      abandonedAt: now,
+      updatedAt: now,
+      abandonedEventEmitted: true,
+    };
+    savePersistedCheckout(abandoned);
+    setActiveCheckout(abandoned);
+    emitCheckoutEvent("checkout_abandoned", {
+      cartId: abandoned.cartId,
+      sessionId: abandoned.sessionId,
+      checkoutId: abandoned.checkoutId,
+      customerEmail: abandoned.customer.email,
+      subtotal: abandoned.subtotal,
+      itemCount: computeItemCount(abandoned.items),
+      metadata: {
+        source: "cart_page_simulation",
+        total: abandoned.total,
+      },
+    });
+  };
+
+  const handleClearCart = () => {
+    clearPersistedCheckout();
+    setActiveCheckout(null);
+    clearCart();
+  };
 
   const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const progressPercent = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
@@ -82,7 +147,7 @@ export function CartPageView() {
           {items.length > 0 && (
             <button
               type="button"
-              onClick={clearCart}
+              onClick={handleClearCart}
               className="text-xs font-medium text-muted underline underline-offset-4 transition-colors hover:text-foreground"
             >
               Clear Cart
@@ -90,6 +155,59 @@ export function CartPageView() {
           )}
         </div>
       </div>
+
+      {items.length > 0 && activeCheckout && (
+        <div
+          role="status"
+          className={`mt-6 flex flex-col gap-3 rounded-2xl border px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
+            activeCheckout.status === "abandoned"
+              ? "border-amber-200 bg-amber-50/70"
+              : "border-border bg-surface-subtle"
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircleIcon
+              className={`mt-0.5 h-5 w-5 shrink-0 ${
+                activeCheckout.status === "abandoned"
+                  ? "text-amber-800"
+                  : "text-foreground"
+              }`}
+            />
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {activeCheckout.status === "abandoned"
+                  ? "Abandoned checkout linked to this cart"
+                  : "Unfinished checkout in progress"}
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                Checkout ID:{" "}
+                <span className="font-mono text-foreground">
+                  {activeCheckout.checkoutId}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {activeCheckout.status === "in_progress" && (
+              <button
+                type="button"
+                onClick={handleMarkCheckoutAbandoned}
+                className="inline-flex h-9 items-center justify-center rounded-full border border-foreground/25 bg-white px-4 text-xs font-medium text-foreground transition-colors hover:border-foreground"
+              >
+                Mark Abandoned
+              </button>
+            )}
+            <Link
+              href="/checkout"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-medium text-white transition-colors hover:bg-accent"
+            >
+              <span>Resume Checkout</span>
+              <ArrowRightIcon className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      )}
 
       {items.length === 0 ? (
         <div className="mt-12 rounded-2xl border border-dashed border-border bg-surface-subtle px-6 py-20 text-center">
@@ -256,16 +374,17 @@ export function CartPageView() {
                 </span>
               </div>
 
-              <div className="mt-6 rounded-xl border border-border bg-surface-subtle p-4">
-                <p className="text-xs font-semibold text-foreground">
-                  Checkout deferred to Phase 2
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  This Phase 1 storefront validates catalog browsing, cart
-                  persistence, and stable session tracking without payment
-                  processing or external API calls.
-                </p>
-              </div>
+              <Link
+                href="/checkout"
+                className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-white transition-colors hover:bg-accent"
+              >
+                <span>Proceed to Checkout</span>
+                <ArrowRightIcon className="h-4 w-4" />
+              </Link>
+
+              <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
+                Simulated checkout — no real payment or external API calls.
+              </p>
             </div>
 
             <div className="rounded-2xl border border-border bg-surface-subtle p-5">
@@ -328,6 +447,8 @@ export function CartPageView() {
           </aside>
         </div>
       )}
+
+      <EventHistoryPanel defaultOpen={true} />
     </div>
   );
 }

@@ -9,6 +9,7 @@ const SHOP_LINKS = [
 
 const INFO_LINKS = [
   { href: "/cart", label: "Shopping Bag" },
+  { href: "/checkout", label: "Simulated Checkout" },
   { href: "/products/solis-anc-headphones", label: "Solis Headphones" },
   { href: "/products/forma-task-lamp", label: "Forma Task Lamp" },
   { href: "/products/vessel-stoneware-pitcher", label: "Vessel Pitcher" },
@@ -70,11 +71,12 @@ export function Footer() {
             </ul>
             <div className="mt-6 rounded-xl border border-border bg-surface-subtle p-4">
               <p className="text-xs font-medium text-foreground">
-                Demo Environment — Phase 1
+                Demo Environment — Phase 2
               </p>
               <p className="mt-1 text-xs leading-relaxed text-muted">
-                Cart state persists locally via browser storage with stable cart
-                and session IDs. No payments or external API calls are active.
+                Cart, checkout, and event history persist locally via browser
+                storage. Simulated checkout records lifecycle events without real
+                payments or external API calls.
               </p>
             </div>
           </div>

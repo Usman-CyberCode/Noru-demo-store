@@ -192,22 +192,29 @@ export function CartDrawer() {
               </span>
             </div>
             <p className="mt-1 text-xs text-muted">
-              Taxes and shipping calculated at checkout in Phase 2.
+              Simulated checkout available — no real payment required.
             </p>
 
             <div className="mt-4 flex flex-col gap-2.5">
               <Link
-                href="/cart"
+                href="/checkout"
                 onClick={closeCart}
                 className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-sm font-medium text-white transition-colors hover:bg-accent"
               >
-                <span>View Full Cart</span>
+                <span>Proceed to Checkout</span>
                 <ArrowRightIcon className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/cart"
+                onClick={closeCart}
+                className="inline-flex h-10 w-full items-center justify-center rounded-full border border-border bg-white text-xs font-medium text-foreground transition-colors hover:border-foreground hover:bg-surface"
+              >
+                View Full Cart
               </Link>
               <button
                 type="button"
                 onClick={closeCart}
-                className="inline-flex h-10 w-full items-center justify-center rounded-full text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
+                className="inline-flex h-9 w-full items-center justify-center rounded-full text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
               >
                 Continue Shopping
               </button>

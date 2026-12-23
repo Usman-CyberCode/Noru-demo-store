@@ -362,7 +362,8 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                   </p>
                   <p>
                     Returns are accepted within 30 days of delivery in original
-                    packaging. Note: Checkout is intentionally disabled in Phase 1.
+                    packaging. Note: Checkout runs in local simulation mode (no
+                    real payments).
                   </p>
                 </div>
               )}
